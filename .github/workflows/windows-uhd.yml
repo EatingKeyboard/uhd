@@ -31,7 +31,6 @@ jobs:
         with:
           path: C:\vcpkg\installed
           key: vcpkg-${{ runner.os }}-x64-windows-static-md-boost-libusb-v2
-          save-always: true
 
       - name: Install vcpkg dependencies (Boost modules)
         shell: pwsh
@@ -51,7 +50,7 @@ jobs:
             'boost-serialization', 'boost-smart-ptr', 'boost-system', 'boost-test',
             'boost-thread', 'boost-tokenizer', 'boost-units', 'boost-utility',
             'boost-variant'
-          ) | ForEach-Object { "$_:x64-windows-static-md" }
+          ) | ForEach-Object { "${_}:x64-windows-static-md" }
           & $vcpkg install @packages
 
       - name: Download libusb 1.0.30
