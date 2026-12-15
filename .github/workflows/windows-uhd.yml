@@ -26,11 +26,12 @@ jobs:
           & $py -m pip install mako requests numpy ruamel.yaml setuptools wheel
           & $py -c "import sys, mako, requests, numpy, ruamel.yaml; print(sys.executable, sys.version)"
 
-      - name: Cache vcpkg installed packages
-        uses: actions/cache@v4
+      - name: Restore vcpkg installed packages
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
         with:
           path: C:\vcpkg\installed
-          key: vcpkg-${{ runner.os }}-x64-windows-static-md-boost-libusb-v2
+          key: vcpkg-${{ runner.os }}-x64-windows-static-md-boost-libusb-v3
 
       - name: Install vcpkg dependencies (Boost modules)
         shell: pwsh
@@ -52,6 +53,13 @@ jobs:
             'boost-variant'
           ) | ForEach-Object { "${_}:x64-windows-static-md" }
           & $vcpkg install @packages
+
+      - name: Save vcpkg installed packages
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: C:\vcpkg\installed
+          key: vcpkg-${{ runner.os }}-x64-windows-static-md-boost-libusb-v3
 
       - name: Download libusb 1.0.30
         shell: pwsh

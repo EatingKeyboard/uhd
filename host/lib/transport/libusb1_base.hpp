@@ -11,6 +11,9 @@
 #include <uhd/config.hpp>
 #include <uhd/transport/usb_device_handle.hpp>
 #include <uhd/utils/noncopyable.hpp>
+#if defined(_WIN32)
+#    include <winsock2.h>
+#endif
 #include <libusb.h>
 #include <boost/format.hpp>
 #include <memory>
