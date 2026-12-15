@@ -30,14 +30,29 @@ jobs:
         uses: actions/cache@v4
         with:
           path: C:\vcpkg\installed
-          key: vcpkg-${{ runner.os }}-x64-windows-static-md-boost-libusb-v1
+          key: vcpkg-${{ runner.os }}-x64-windows-static-md-boost-libusb-v2
+          save-always: true
 
-      - name: Install vcpkg dependencies (Boost only)
+      - name: Install vcpkg dependencies (Boost modules)
         shell: pwsh
         run: |
           $vcpkg = (Get-Command vcpkg -ErrorAction SilentlyContinue).Source
           if (-not $vcpkg) { $vcpkg = "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" }
-          & $vcpkg install boost-chrono:x64-windows-static-md boost-date-time:x64-windows-static-md boost-filesystem:x64-windows-static-md boost-program-options:x64-windows-static-md boost-system:x64-windows-static-md boost-serialization:x64-windows-static-md boost-thread:x64-windows-static-md boost-test:x64-windows-static-md
+          $packages = @(
+            'boost-algorithm', 'boost-array', 'boost-asio', 'boost-assign',
+            'boost-chrono', 'boost-circular-buffer', 'boost-container-hash',
+            'boost-core', 'boost-date-time', 'boost-dll', 'boost-dynamic-bitset',
+            'boost-exception', 'boost-filesystem', 'boost-format', 'boost-functional',
+            'boost-fusion', 'boost-graph', 'boost-integer', 'boost-interprocess',
+            'boost-iterator', 'boost-lexical-cast', 'boost-lockfree', 'boost-math',
+            'boost-mpl', 'boost-numeric-conversion', 'boost-optional', 'boost-predef',
+            'boost-preprocessor', 'boost-process', 'boost-program-options',
+            'boost-property-map', 'boost-property-tree', 'boost-range',
+            'boost-serialization', 'boost-smart-ptr', 'boost-system', 'boost-test',
+            'boost-thread', 'boost-tokenizer', 'boost-units', 'boost-utility',
+            'boost-variant'
+          ) | ForEach-Object { "$_:x64-windows-static-md" }
+          & $vcpkg install @packages
 
       - name: Download libusb 1.0.30
         shell: pwsh
