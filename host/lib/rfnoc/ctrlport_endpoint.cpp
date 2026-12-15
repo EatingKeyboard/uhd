@@ -9,8 +9,9 @@
 #include <uhd/utils/log.hpp>
 #include <uhdlib/rfnoc/chdr_packet_writer.hpp>
 #include <uhdlib/rfnoc/ctrlport_endpoint.hpp>
-#include <condition_variable>
 #include <boost/optional.hpp>
+#include <chrono>
+#include <condition_variable>
 #include <deque>
 #include <mutex>
 #include <numeric>

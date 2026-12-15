@@ -9,6 +9,7 @@
 #include <uhdlib/rfnoc/node_accessor.hpp>
 #include <uhdlib/rfnoc/rfnoc_rx_streamer.hpp>
 #include <atomic>
+#include <chrono>
 #include <thread>
 
 using namespace std::chrono_literals;
