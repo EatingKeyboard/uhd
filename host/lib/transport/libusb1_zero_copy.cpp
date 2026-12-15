@@ -221,7 +221,7 @@ public:
         : _handle(handle)
         , _num_frames(num_frames)
         , _frame_size(frame_size)
-        , _buffer_pool(buffer_pool::make(_num_frames, _frame_size))
+        , _transfer_size(frame_size)
         , _enqueued(_num_frames)
         , _released(_num_frames)
         , _status(STATUS_RUNNING)
@@ -248,13 +248,49 @@ public:
                     break;
             }
 
+        // On Windows, WinUSB serializes bulk IN reads unless RAW_IO is enabled.
+        // That limits the achievable rate to roughly one transfer per 100 us,
+        // which caps a B2xx at around 20 MSPS with the default 8176-byte frame.
+        // RAW_IO requires transfer lengths to be a multiple of the endpoint's
+        // max packet size, so round the internal transfer size up while keeping
+        // the logical frame size (and thus the B200 framing/spp calculation)
+        // unchanged. The device sends a shorter logical frame, which terminates
+        // the read via a short packet.
+#if defined(LIBUSB_API_VERSION) && LIBUSB_API_VERSION >= 0x0100010C
+        if (is_recv) {
+            const int max_packet_size =
+                libusb_get_max_packet_size(libusb_get_device(_handle->get()), endpoint);
+            if (max_packet_size > 0
+                && (_frame_size % size_t(max_packet_size)) != 0) {
+                const size_t raw_transfer_size =
+                    ((_frame_size + size_t(max_packet_size) - 1)
+                        / size_t(max_packet_size))
+                    * size_t(max_packet_size);
+                const int max_raw_io =
+                    libusb_get_max_raw_io_transfer_size(_handle->get(), endpoint);
+                if (max_raw_io > 0 && raw_transfer_size <= size_t(max_raw_io)
+                    && libusb_endpoint_supports_raw_io(_handle->get(), endpoint) == 1
+                    && libusb_endpoint_set_raw_io(_handle->get(), endpoint, 1)
+                           == LIBUSB_SUCCESS) {
+                    _transfer_size = raw_transfer_size;
+                    UHD_LOGGER_INFO("USB")
+                        << "Enabled WinUSB RAW_IO on " << name << " (logical frame "
+                        << _frame_size << " bytes, transfer size " << _transfer_size
+                        << " bytes)";
+                }
+            }
+        }
+#endif
+
+        _buffer_pool = buffer_pool::make(_num_frames, _transfer_size);
+
         // allocate libusb transfer structs and managed buffers
         for (size_t i = 0; i < get_num_frames(); i++) {
             libusb_transfer* lut = libusb_alloc_transfer(0);
             UHD_ASSERT_THROW(lut != NULL);
 
             _mb_pool.push_back(std::make_shared<libusb_zero_copy_mb>(lut,
-                this->get_frame_size(),
+                _transfer_size,
                 std::bind(&libusb_zero_copy_single::enqueue_buffer,
                     this,
                     std::placeholders::_1),
@@ -265,7 +301,7 @@ public:
                 _handle->get(), // dev_handle
                 endpoint, // endpoint
                 static_cast<unsigned char*>(_buffer_pool->at(i)), // buffer
-                int(this->get_frame_size()), // length
+                int(_transfer_size), // length
                 libusb_transfer_cb_fn(&libusb_async_cb), // callback
                 static_cast<void*>(&_mb_pool.back()->result), // user_data
                 0 // timeout (ms)
@@ -346,6 +382,7 @@ public:
 private:
     libusb::device_handle::sptr _handle;
     const size_t _num_frames, _frame_size;
+    size_t _transfer_size;
 
     //! Storage for transfer related objects
     buffer_pool::sptr _buffer_pool;
